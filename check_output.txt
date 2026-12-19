@@ -1,0 +1,8 @@
+rotation 108 upper millionths 685206 1635014 684881 667374 624370
+rotation 65 upper millionths 785497 1322971 647371 647266 605679
+rotation 35 upper millionths 873995 1156653 633854 639805 598750
+rotation 10 upper millionths 961209 1041270 628998 637094 596233
+gap rotation upper millionths 863666 1187646 639709 510984 407343
+site slope 461/1000 penalty upper millionths 203650
+site slope 303/1000 penalty upper millionths 76738
+All comparisons pass. Gaussian lower 36/5. Gap lower 13/20.

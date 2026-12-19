@@ -1,0 +1,815 @@
+---- 2026-12-19T19:07:20.832Z exec ----
+await eval(load("read"))(`date -u; cat >>log.md <<'EOF'
+
+19:07. Considered adapting the reflection to the first temporal harmonic's principal axis across sites. The minimum enclosing disk of the six first-harmonic points is bounded using the total energies along the two axes. This can be combined with a separate bound for the higher harmonics.
+EOF`) 
+
+---- 2026-12-19T19:07:20.895Z out ----
+Sat Dec 19 19:07:20 UTC 2026 
+
+---- 2026-12-19T19:07:56.412Z exec ----
+await eval(load("read"))(`date -u; cat >estimate.py <<'PY'
+import numpy as np
+from scipy.optimize import linprog
+def coeff(s,tau):
+ c=np.sqrt(1-s*s);A=1.25-2*s*s; B=.75-2*s*s; K=.1875
+ D=lambda n:K*(1/(A*(n+.75))+1/(B*(n+1.25)))
+ first=(np.array([(c-s)**2,(c+s)**2])*.75/B + (1+1/tau)*s*s*D(1))
+ high= np.array([3/7+K/(A*B), 3/11, 3/15,3/19,3/23,3/27])
+ for k in range(3,9):
+  high[k-2]+=sum(K/(j+.25)/(k-j-.25) for j in range(2,k-1))
+  high[k-2]+= (1+tau)*c*c*D(k-2)
+ high+=(1+1/tau)*s*s*np.array([D(k) for k in range(2,9)])
+ return first, high
+for s in [.1,.15,.2,.25,.3,.35]:
+ print(s,*coeff(s,.5))
+def ge(test):
+ row=np.ones((501,501),float)
+ y,z=np.meshgrid(np.linspace(0,.5,501),np.linspace(0,1,501))
+ x=1-y-z
+ for s in np.linspace(0,.38,100):
+  for tau in [.15,.25,.4,.5,.65,.75,.85,1]:
+   (L,U),Q=coeff(s,tau); H=max(Q)
+   row=np.minimum(row,np.maximum(L*x+U*y/3,U*y+L*x/3)+H*z)
+ row[y>x]=-1
+ i=np.unravel_index(row.argmax(),row.shape)
+ print(x[i],y[i],z[i],row[i],np.pi**2/2/row[i])
+ge(1)
+PY
+cat >>log.md <<'EOF'
+
+19:07. Replace scalar reflection by a rotation between the two Fourier modes with indices +1 and −1. The test is a selfadjoint involution, so its commutator with the control is off-diagonal while its anticommutator with the frequency operator is block diagonal. The rotated block has a Hilbert–Schmidt bound that treats the two first-harmonic axes differently.
+EOF`)
+await eval(load("run"))("python estimate.py",{yield_time_ms:50}) 
+
+---- 2026-12-19T19:07:58.843Z out ----
+Sat Dec 19 19:07:56 UTC 2026 
+
+---- 2026-12-19T19:08:04.106Z exec ----
+[Collect the result of python estimate.py] 
+
+---- 2026-12-19T19:08:04.140Z out ----
+Traceback (most recent call last):
+  File "estimate.py", line 14, in <module>
+    print(s,*coeff(s,.5))
+             ^^^^^^^^^^^
+  File "estimate.py", line 9, in coeff
+    high[k-2]+=sum(K/(j+.25)/(k-j-.25) for j in range(2,k-1))
+    ~~~~^^^^^
+IndexError: index 6 is out of bounds for axis 0 with size 6 
+
+---- 2026-12-19T19:08:07.010Z exec ----
+await eval(load("read"))(`sed -i 's/3\\/27/3\\/27,3\\/31/;s/501/151/g' estimate.py; date -u`)
+await eval(load("run"))("python estimate.py") 
+
+---- 2026-12-19T19:08:11.392Z out ----
+Sat Dec 19 19:08:07 UTC 2026 
+
+---- 2026-12-19T19:08:11.392Z out ----
+0.1 [0.82898568 1.23788463] [0.6414259  0.57463579 0.44972698 0.37330504 0.32089536 0.28241105
+ 0.25280936]
+0.15 [0.7622722  1.39334837] [0.65862605 0.5834397  0.45620138 0.37845934 0.32518817 0.28609383
+ 0.25603614]
+0.2 [0.70660279 1.58403195] [0.68508606 0.59672976 0.46597571 0.3862409  0.33166918 0.29165387
+ 0.26090775]
+0.25 [0.66190964 1.82380464] [0.72390942 0.61572447 0.47994725 0.39736429 0.34093361 0.29960184
+ 0.26787166]
+0.3 [0.62918931 2.1354091 ] [0.78053157 0.64248557 0.49963449 0.41303889 0.35398884 0.31080204
+ 0.27768518]
+0.35 [0.61112249 2.55881988] [0.86492752 0.6806444  0.52771267 0.43539544 0.3726098  0.32677731
+ 0.29168265]
+0.38 0.0 0.62 0.6873494981629107 7.179465779394615 
+
+---- 2026-12-19T19:08:39.796Z exec ----
+await eval(load("read"))(`date -u; cat >rows.py <<'PY'
+exec(open('estimate.py').read().split('for s in [.1')[0])
+def test(ts,taus):
+ row=np.ones((301,301),float)*1000
+ y,z=np.meshgrid(np.linspace(0,.5,301),np.linspace(0,1,301))
+ x=1-y-z
+ for t,tau in zip(ts,taus):
+   s=2*t/(1+t*t)
+   (L,U),Q=coeff(s,tau);H=max(Q)
+   print(t,tau,s,L,U,H,Q[:2])
+   row=np.minimum(row,np.maximum(L*x+U*y/3,U*y+L*x/3)+H*z)
+ row[y>x]=-1
+ i=np.unravel_index(row.argmax(),row.shape)
+ print(x[i],y[i],z[i],row[i],np.pi**2/2/row[i])
+for t in [[0,.035,.070,.115,.14],[0,.03,.06,.095,.12,.15],[0,.05,.1,.13,.15]]:
+ test(t,[.7]*len(t))
+PY
+cat >>log.md <<'EOF'
+
+19:08. Fixed a length mismatch in a temporary high-frequency array in python estimate.py. A grid survey of the rotated estimates suggested a lower bound around 7.18. Tested a smaller list of rotations with python rows.py. The degree of the tail convolution can be eliminated by monotonicity.
+EOF`)
+await eval(load("run"))("python rows.py") 
+
+---- 2026-12-19T19:08:43.986Z out ----
+Sat Dec 19 19:08:39 UTC 2026 
+
+---- 2026-12-19T19:08:43.986Z out ----
+0 0.7 0.0 1.0 1.0 0.6285714285714286 [0.62857143 0.60733045]
+0.035 0.7 0.06991435491522885 0.8742400662277039 1.156897522054218 0.6343879293089091 [0.63438793 0.6105064 ]
+0.07 0.7 0.1393173450094537 0.7732985678707077 1.3552543158786 0.6527253642247662 [0.65272536 0.62039564]
+0.115 0.7 0.22699795208369317 0.674529565536791 1.6996829266456386 0.6998626719182883 [0.69986267 0.64503526]
+0.14 0.7 0.2746174970576697 0.6339935674245762 1.9561186386171368 0.7422661780267916 [0.74226618 0.66636366]
+0.32333333333333325 0.0 0.6766666666666667 0.6916716341882708 7.134602543497456
+0 0.7 0.0 1.0 1.0 0.6285714285714286 [0.62857143 0.60733045]
+0.03 0.7 0.059946048556299335 0.8905724812289811 1.1322413022814455 0.6328308828395031 [0.63283088 0.60965812]
+0.06 0.7 0.11956954962136308 0.7998586667223463 1.2935267117906122 0.6460812553872872 [0.64608126 0.61683365]
+0.095 0.7 0.18830058720051535 0.7143299317486429 1.5313054937894648 0.675036381220158 [0.67503638 0.63219074]
+0.12 0.7 0.23659305993690852 0.6655942255289277 1.7464350354576905 0.7072266668318855 [0.70722667 0.64879229]
+0.15 0.7 0.293398533007335 0.6207669148663953 2.0769939770400287 0.7637237033856511 [0.7637237  0.67689289]
+0.3966666666666666 0.0 0.6033333333333334 0.6906228229297904 7.145437475712206
+0 0.7 0.0 1.0 1.0 0.6285714285714286 [0.62857143 0.60733045]
+0.05 0.7 0.09975062344139651 0.828203067987466 1.236036919134073 0.6405954976435032 [0.6405955  0.61387473]
+0.1 0.7 0.19801980198019803 0.7037717810219791 1.570830132297387 0.6806003135081871 [0.68060031 0.63509413]
+0.13 0.7 0.2556790244861835 0.6489559331382276 1.8464276078804485 0.7235543853894536 [0.72355439 0.65704122]
+0.15 0.7 0.293398533007335 0.6207669148663953 2.0769939770400287 0.7637237033856511 [0.7637237  0.67689289]
+0.5549999999999999 0.445 0.0 0.7032539965923438 7.017097982317252 
+
+---- 2026-12-19T19:08:54.757Z exec ----
+await eval(load("read"))(`date -u; cat >sweep.py <<'PY'
+exec(open('estimate.py').read().split('for s in [.1')[0])
+def sweep(N):
+ for t in np.arange(.09,.1201,.001):
+  s=2*t/(1+t*t)
+  E,Q=coeff(s,.85)
+  R=coeff(s,1.65)[1]
+  h=np.maximum(Q,R)
+  h[0]=R[0];h[1]=Q[1]
+  print(round(t,3),E.round(4),h.round(4))
+sweep(1)
+PY`)
+await eval(load("run"))("python sweep.py") 
+
+---- 2026-12-19T19:09:14.211Z out ----
+Sat Dec 19 19:08:54 UTC 2026 
+
+---- 2026-12-19T19:09:14.211Z out ----
+0.09 [0.7236 1.4916] [0.6662 0.6594 0.6151 0.4979 0.4209 0.3659 0.3245]
+0.091 [0.7213 1.4991] [0.6671 0.6599 0.6156 0.4982 0.4212 0.3662 0.3247]
+0.092 [0.7191 1.5066] [0.668  0.6605 0.616  0.4986 0.4214 0.3664 0.3249]
+0.093 [0.7168 1.5141] [0.6689 0.661  0.6165 0.499  0.4217 0.3667 0.3252]
+0.094 [0.7146 1.5217] [0.6699 0.6616 0.617  0.4993 0.422  0.3669 0.3254]
+0.095 [0.7124 1.5294] [0.6709 0.6621 0.6175 0.4997 0.4224 0.3672 0.3256]
+0.096 [0.7102 1.5371] [0.6719 0.6627 0.618  0.5001 0.4227 0.3674 0.3258]
+0.097 [0.7081 1.5449] [0.6729 0.6633 0.6185 0.5005 0.423  0.3677 0.3261]
+0.098 [0.7059 1.5528] [0.6739 0.6639 0.619  0.5009 0.4233 0.368  0.3263]
+0.099 [0.7038 1.5607] [0.6749 0.6645 0.6195 0.5013 0.4236 0.3682 0.3265]
+0.1 [0.7016 1.5687] [0.676  0.6651 0.62   0.5017 0.4239 0.3685 0.3268]
+0.101 [0.6995 1.5768] [0.677  0.6657 0.6205 0.5021 0.4243 0.3688 0.327 ]
+0.102 [0.6974 1.5849] [0.6781 0.6663 0.621  0.5025 0.4246 0.3691 0.3273]
+0.103 [0.6954 1.5931] [0.6792 0.667  0.6216 0.5029 0.425  0.3694 0.3275]
+0.104 [0.6933 1.6013] [0.6803 0.6676 0.6221 0.5033 0.4253 0.3697 0.3278]
+0.105 [0.6913 1.6096] [0.6814 0.6682 0.6227 0.5037 0.4257 0.37   0.328 ]
+0.106 [0.6892 1.618 ] [0.6826 0.6689 0.6232 0.5042 0.426  0.3703 0.3283]
+0.107 [0.6872 1.6265] [0.6837 0.6696 0.6238 0.5046 0.4264 0.3706 0.3286]
+0.108 [0.6852 1.635 ] [0.6849 0.6702 0.6244 0.5051 0.4267 0.3709 0.3288]
+0.109 [0.6832 1.6436] [0.6861 0.6709 0.6249 0.5055 0.4271 0.3712 0.3291]
+0.11 [0.6813 1.6523] [0.6873 0.6716 0.6255 0.506  0.4275 0.3715 0.3294]
+0.111 [0.6793 1.661 ] [0.6885 0.6723 0.6261 0.5064 0.4279 0.3718 0.3296]
+0.112 [0.6774 1.6699] [0.6897 0.673  0.6267 0.5069 0.4282 0.3722 0.3299]
+0.113 [0.6754 1.6788] [0.691  0.6737 0.6273 0.5074 0.4286 0.3725 0.3302]
+0.114 [0.6735 1.6877] [0.6923 0.6745 0.628  0.5078 0.429  0.3728 0.3305]
+0.115 [0.6716 1.6968] [0.6936 0.6752 0.6286 0.5083 0.4294 0.3732 0.3308]
+0.116 [0.6698 1.7059] [0.6949 0.6759 0.6292 0.5088 0.4298 0.3735 0.3311]
+0.117 [0.6679 1.7151] [0.6962 0.6767 0.6299 0.5093 0.4302 0.3738 0.3314]
+0.118 [0.6661 1.7244] [0.6976 0.6775 0.6305 0.5098 0.4306 0.3742 0.3317]
+0.119 [0.6642 1.7338] [0.6989 0.6782 0.6312 0.5103 0.4311 0.3745 0.332 ]
+0.12 [0.6624 1.7433] [0.7003 0.679  0.6318 0.5109 0.4315 0.3749 0.3323] 
+
+---- 2026-12-19T19:09:27.220Z exec ----
+await eval(load("read"))(`date -u; cat >sub.py <<'PY'
+from fractions import Fraction as F
+for i in [108,95,80,65,50,35,20,10,0]:
+ t=F(i,1000)
+ c=(1-t*t)/(1+t*t);s=2*t/(1+t*t);A=F(5,4)-2*s*s;B=F(3,4)-2*s*s;K=F(3,16)
+ def D(k):
+  return K*(1/(A*(k+F(3,4)))+1/(B*(k+F(5,4))))
+ def first(e):
+  return F(3,4)*(c+e*s)**2/B+(1+F(20,17))*s*s*D(1)
+ def tail(k):
+  return 3/F(4*k-1)+sum(3/F((4*j+1)*(4*k-4*j-1)) for j in range(2,k-1))
+ H2=tail(2)+K/(A*B)+(1+F(20,33))*s*s*D(2)
+ H3=tail(3)+(1+F(17,20))*c*c*D(1)+(1+F(20,33))*s*s*D(3)
+ H4=tail(4)+(1+F(33,20))*c*c*D(2)+(1+F(20,33))*s*s*D(4)
+ L=first(-1);U=first(1)
+ M=F(6853,10000)
+ print(i,*[round(float(x),7) for x in [L,U,H2,H3,H4,(L-M)/(L-U/3),(M-L/3)/(U-L/3)]])
+PY`)
+await eval(load("run"))("python sub.py") 
+
+---- 2026-12-19T19:09:31.895Z out ----
+Sat Dec 19 19:09:27 UTC 2026 
+
+---- 2026-12-19T19:09:31.895Z out ----
+108 0.685206 1.6350132 0.6848806 0.6673732 0.6243691 -0.0006707 0.3248218
+95 0.7124208 1.5293963 0.6708723 0.6599609 0.6174763 0.133849 0.3466356
+80 0.7471317 1.4203493 0.6577199 0.652898 0.6109116 0.2259255 0.3724529
+65 0.7854964 1.3229703 0.647371 0.6472659 0.6056788 0.2908405 0.3990695
+50 0.8276983 1.2355321 0.6394952 0.6429333 0.6016548 0.3424235 0.4266222
+35 0.8739949 1.1566523 0.6338536 0.6398041 0.5987492 0.3863183 0.455286
+20 0.9247226 1.085215 0.6302816 0.6378115 0.5968992 0.4252741 0.4852918
+10 0.9612084 1.0412698 0.6289977 0.637093 0.5962323 0.4492755 0.5061922
+0 1.0 1.0 0.6285714 0.6368543 0.5960107 0.47205 0.52795 
+
+---- 2026-12-19T19:09:44.092Z exec ----
+await eval(load("read"))(`date -u; cat >>log.md <<'EOF'
+
+19:09. Distinct Young inequalities for the couplings 1↔3 and k↔k+2 with k at least 2 improved the trial constant (python sweep.py and python sub.py). Fixed four rotations, partitioning the smaller first-harmonic energy fraction at 0, .31, .39, .45, .50. Target 7.20 for the Gaussian action using exact coefficients bounded by 0.6853.
+EOF
+cat >gapdev.py <<'PY'
+import numpy as np
+from scipy.optimize import minimize_scalar
+S=np.pi**2/12
+g=lambda x:x-np.sqrt(2*x)*np.arcsinh(np.sqrt(2*x))+np.sqrt(1+2*x)-1
+for n in range(2,7):
+ z=4*(n-1)/n
+ x=S*z/n
+ print(n,3*n*g(x),3*n*g(S),3*n*g(7.2/(3*n)))
+ # best arrangement if collinear e,-e,...,-e
+ print('line',minimize_scalar(lambda a: 3*(g(S*(1+a)**2)+(n-1)*g(S*(1-a)**2)),bounds=(0,.9),method='bounded').fun)
+for gap in [.50,.6,.65,.7,.75,.8]:
+ print(gap,[round(3*m*minimize_scalar(lambda a:(3*m*g(a)-gap)**2,bounds=(0,2),method='bounded').x,4) for m in range(2,7)])
+PY`)
+await eval(load("run"))("python gapdev.py") 
+
+---- 2026-12-19T19:09:50.458Z out ----
+Sat Dec 19 19:09:44 UTC 2026 
+
+---- 2026-12-19T19:09:50.458Z out ----
+2 0.4759719890892953 0.4759719890892953 0.907141635348439
+line 0.4759719891436318
+3 0.5813136910868915 0.7139579836339429 0.6803980891716574
+line 0.6529704454530696
+4 0.574182263456728 0.9519439781785906 0.5465638758455906
+line 0.7644294946454537
+5 0.5404399466875343 1.1899299727232382 0.4575379237163868
+line 0.8451225297273985
+6 0.5020963387403206 1.4279159672678858 0.39380887703292267
+line 0.9079257911377328
+0.5 [np.float64(5.077), np.float64(6.0398), np.float64(6.8497), np.float64(7.5622), np.float64(8.2058)]
+0.6 [np.float64(5.6433), np.float64(6.6996), np.float64(7.5878), np.float64(8.3691), np.float64(9.0746)]
+0.65 [np.float64(5.9134), np.float64(7.0136), np.float64(7.9385), np.float64(8.7521), np.float64(9.4868)]
+0.7 [np.float64(6.176), np.float64(7.3185), np.float64(8.2789), np.float64(9.1236), np.float64(9.8863)]
+0.75 [np.float64(6.432), np.float64(7.6154), np.float64(8.6101), np.float64(9.4847), np.float64(10.2745)]
+0.8 [np.float64(6.6821), np.float64(7.905), np.float64(8.9328), np.float64(9.8366), np.float64(10.6526)] 
+
+---- 2026-12-19T19:10:04.370Z exec ----
+await eval(load("read"))(`date -u; cat >gap2.py <<'PY'
+exec(open('gapdev.py').read().split('for n in')[0])
+for n in range(3,7):
+ test=minimize_scalar(lambda z: 3*(2*g(S*(1+z*z))+(n-2)*g(S*(1-z)**2)),bounds=(0,1),method='bounded')
+ print(n,test.fun,test.x)
+for L,U in [(.9,1.14),(.88,1.16),(.85,1.21),(.83,1.24),(.79,1.33),(.73,1.5)]:
+ a=3*2*g(S/L)
+ z=minimize_scalar(lambda z:3*(2*g(S*(1+z*z))+g(S*(max(1/np.sqrt(U)-z,0))**2)),bounds=(0,1),method='bounded')
+ print(L,U,a,z.fun,z.x)
+PY`)
+await eval(load("run"))("python gap2.py") 
+
+---- 2026-12-19T19:10:09.181Z out ----
+Sat Dec 19 19:10:04 UTC 2026 
+
+---- 2026-12-19T19:10:09.181Z out ----
+3 0.6142154546719252 0.24530123950136243
+4 0.6821878625294469 0.33929797915745363
+5 0.7276436959823256 0.39530554128091755
+6 0.7617393995148767 0.4343794984094727
+0.9 1.14 0.5710365621214262 0.5890865761149808 0.21834089041496377
+0.88 1.16 0.593521846912914 0.5860956939393034 0.21493829332779266
+0.85 1.21 0.6298806299614634 0.5791456660237739 0.20686021863502377
+0.83 1.24 0.6560504169846868 0.5753041752929673 0.20228075189883596
+0.79 1.33 0.7136548748789449 0.5650450910339218 0.18961454097320568
+0.73 1.5 0.8158212919208312 0.5497235807080556 0.1693300453526784 
+
+---- 2026-12-19T19:10:21.953Z exec ----
+await eval(load("read"))(`date -u; cat >>log.md <<'EOF'
+
+19:10. Investigated the gap using convexity on site energies (python gapdev.py, python gap2.py). The weighted enclosing-ball contacts force the average squared norm of the two largest contacts to exceed the sum of radius-squared and center-squared. For a contact pair, align the rotation with their difference and look for a third history far from the midpoint.
+EOF`) 
+
+---- 2026-12-19T19:10:22.021Z out ----
+Sat Dec 19 19:10:22 UTC 2026 
+
+---- 2026-12-19T19:10:33.034Z exec ----
+await eval(load("read"))(`date -u; cat >gap3.py <<'PY'
+exec(open('gapdev.py').read().split('for n in')[0])
+for L,U in [(.9,1.14),(.88,1.16),(.85,1.21),(.83,1.24),(.79,1.33),(.73,1.5),(.686,1.636)]:
+ a=3*2*g(S/L)
+ E,z=np.meshgrid(np.linspace(1,1/L,300),np.linspace(0,1,301))
+ residual=np.maximum(0,z-(1-np.sqrt(E*L))/np.sqrt(U))
+ gap=3*(2*g(S*(E+z*z))+g(S*(np.maximum(1/np.sqrt(U)-residual,0))**2))
+ m=np.unravel_index(gap.argmin(),gap.shape)
+ print(L,U,a,gap[m],E[m],z[m])
+PY`)
+await eval(load("run"))("python gap3.py") 
+
+---- 2026-12-19T19:10:38.773Z out ----
+Sat Dec 19 19:10:33 UTC 2026 
+
+---- 2026-12-19T19:10:38.773Z out ----
+0.9 1.14 0.5710365621214262 0.6078479278420608 1.0 0.24000000000000002
+0.88 1.16 0.593521846912914 0.6083852336820585 1.0 0.24000000000000002
+0.85 1.21 0.6298806299614634 0.6059697833052375 1.0 0.2366666666666667
+0.83 1.24 0.6560504169846868 0.6051095336925294 1.0 0.2366666666666667
+0.79 1.33 0.7136548748789449 0.5993780840332059 1.0 0.23
+0.73 1.5 0.8158212919208312 0.5886401271424853 1.0 0.21666666666666667
+0.686 1.636 0.9057869566718146 0.5754655764911751 1.0 0.0 
+
+---- 2026-12-19T19:10:50.679Z exec ----
+await eval(load("read"))(`date -u; cat >gt.py <<'PY'
+exec(open('gapdev.py').read().split('for n in')[0])
+for y in [1.05,1.06,.55,.56,.57,.6,1.18,1.19,1.2,.475,.73]:
+ x=S*y
+ print(y,g(x),3*g(x),3*S*(1-np.arcsinh(np.sqrt(2*x))/np.sqrt(2*x)))
+PY`)
+await eval(load("run"))("python gt.py") 
+
+---- 2026-12-19T19:10:57.042Z out ----
+Sat Dec 19 19:10:50 UTC 2026 
+
+---- 2026-12-19T19:10:57.042Z out ----
+1.05 0.08632616375249347 0.2589784912574804 0.42642677540310936
+1.06 0.08775191780224545 0.26325575340673635 0.4290230453247332
+0.55 0.027389143052058973 0.08216742915617692 0.27172457284129437
+0.56 0.028301054083919697 0.08490316225175909 0.2754169308936725
+0.57 0.029225222093092862 0.08767566627927859 0.27907884012688006
+0.6 0.032070268912360866 0.0962108067370826 0.2898866153550917
+1.18 0.105519618279176 0.316558854837528 0.45901251410537264
+1.19 0.10705367518733278 0.3211610255619983 0.46141937071701933
+1.2 0.10859573243012322 0.32578719729036965 0.46381273880295776
+0.475 0.020951107936389546 0.06285332380916864 0.2430096990636155
+0.73 0.04560123122860271 0.13680369368580814 0.33388804709290876 
+
+---- 2026-12-19T19:11:13.666Z exec ----
+await eval(load("read"))(`date -u; cat >tilt.py <<'PY'
+exec(open('estimate.py').read().split('for s in [.1')[0])
+for t in [.04,.05,.06]:
+ for tau in [.18,.23,.28]:
+  (L,U),H=coeff(2*t/(1+t*t),tau)
+  print(t,tau,L,U,H[:3]/L)
+PY`)
+await eval(load("run"))("python tilt.py") 
+
+---- 2026-12-19T19:11:18.695Z out ----
+Sat Dec 19 19:11:13 UTC 2026 
+
+---- 2026-12-19T19:11:18.695Z out ----
+0.04 0.18 0.8636657083894785 1.1876453973551317 [0.74068981 0.59164483 0.47164419]
+0.04 0.23 0.8621275828265154 1.1861072717921688 [0.74081942 0.60330844 0.47945273]
+0.04 0.28 0.8611387878217533 1.1851184767874066 [0.74090299 0.61494178 0.48723509]
+0.05 0.18 0.8364668663293624 1.2443007174759695 [0.77243525 0.61499312 0.49012425]
+0.05 0.23 0.834048530694192 1.2418823818407991 [0.77273779 0.62726405 0.49835796]
+0.05 0.28 0.8324938863572968 1.240327737503904 [0.7729332  0.63946385 0.50653154]
+0.06 0.18 0.8118501990630909 1.3055182441313566 [0.80568254 0.63889317 0.50900337]
+0.06 0.23 0.8083409713714014 1.3020090164396672 [0.80627956 0.65187748 0.51774474]
+0.06 0.28 0.8060850392838868 1.2997530843521525 [0.8066661  0.66472215 0.52636962] 
+
+---- 2026-12-19T19:11:37.318Z exec ----
+await eval(load("read"))(`date -u; cat >tilt2.py <<'PY'
+import numpy as np
+S=np.pi**2/12
+def f(q):
+ x=np.ones_like(q)
+ for i in range(12):
+  x-=(np.arcsinh(x)-(1-q)*x)/(1/np.sqrt(1+x*x)-1+q)
+ return (q-1)*x*x/2+x*np.arcsinh(x)-np.sqrt(1+x*x)+1
+def row(a,b):
+ lo=0;hi=2*a
+ for i in range(50):
+  l=(lo+hi)/2; A=a-.48*l-b/2;B=a-.6*l-b**2/(4*A);C=a-.75*l-b**2/(4*A)-b**2/(2*a)
+  D=a+b/2-l-b**2/(4*B)
+  if min(A-b/2,B,C,D)>=0:lo=l
+  else:hi=l
+ vals=a+b*np.cos(2*np.pi*np.arange(32)/32)
+ return 3*S*lo,3*f(vals).mean()
+for a in [.165,.170,.175,.18,.185,.11,.115,.12]:
+ u=.55 if a<.15 else 1.06
+ r=[]
+ for b in np.arange(.015,.055,.002):
+  s,t=row(a,b)
+  r.append((s*u-t,s,t,b))
+ print(a,max(r))
+PY`)
+await eval(load("run"))("python tilt2.py") 
+
+---- 2026-12-19T19:11:44.610Z out ----
+Sat Dec 19 19:11:37 UTC 2026 
+
+---- 2026-12-19T19:11:44.610Z out ----
+0.165 (np.float64(0.28641982146216005), 0.43631033487574095, np.float64(0.17606913350612532), np.float64(0.03500000000000002))
+0.17 (np.float64(0.2875019720178637), 0.4491619533102583, np.float64(0.1886096984910101), np.float64(0.03500000000000002))
+0.175 (np.float64(0.28796289638356753), 0.461976099442133, np.float64(0.20173176902509346), np.float64(0.03500000000000002))
+0.18 (np.float64(0.2877899114913784), 0.47475679375280583, np.float64(0.21545228988659576), np.float64(0.03500000000000002))
+0.185 (np.float64(0.28698039735879033), 0.48837473369596945, np.float64(0.23069682035893738), np.float64(0.03700000000000002))
+0.11 (np.float64(0.09063544994255708), 0.290760556336934, np.float64(0.06928285604275662), np.float64(0.023000000000000007))
+0.115 (np.float64(0.09064522304408783), 0.3035842939191162, np.float64(0.07632613861142608), np.float64(0.023000000000000007))
+0.12 (np.float64(0.09022837734410336), 0.31716146364056075, np.float64(0.08421042765820508), np.float64(0.02500000000000001)) 
+
+---- 2026-12-19T19:11:57.586Z exec ----
+await eval(load("read"))(`date -u; cat >>tilt2.py <<'PY'
+for a,b in [(.175,.035),(.115,.023)]:
+ for q in [a-b,a,a+b]:
+  x=1.
+  for i in range(20):x-=(np.arcsinh(x)-(1-q)*x)/(1/np.sqrt(1+x*x)-1+q)
+  print(a,b,q,x*x/2,(np.arcsinh(x)-x/np.sqrt(1+x*x))/x**3,3*f(np.array([q])))
+ print(3*f(np.array([a]))+.75*b*b*x**3/(np.arcsinh(x)-x/np.sqrt(1+x*x)))
+PY
+cat >>log.md <<'EOF'
+
+19:11. For the gap used a weaker rotation and a Hilbert norm that discounts harmonics 2, 3 and 4+ by .75, .60 and .48 respectively. A second-harmonic tangent for the gap integrand yields two affine lower bounds in the squared norm. Temporary tests used python tilt.py, python tilt2.py, python gt.py and python gap3.py. The proposed target is a gap of 0.65 after a shift of the center toward zero.
+EOF`)
+await eval(load("run"))("python tilt2.py | tail -8") 
+
+---- 2026-12-19T19:12:03.972Z out ----
+Sat Dec 19 19:11:57 UTC 2026 
+
+---- 2026-12-19T19:12:03.972Z out ----
+0.175 0.035 0.13999999999999999 0.6302778892401546 0.15460773309380854 [0.11557353]
+0.175 0.035 0.175 0.8806518198131051 0.12673160652024856 [0.19446203]
+0.175 0.035 0.21 1.1867309567268691 0.1034543122128672 [0.30245643]
+[0.20334276]
+0.115 0.023 0.092 0.3579672365234111 0.20197994251111454 [0.04529229]
+0.115 0.023 0.115 0.47939921869374424 0.17782177642718186 [0.07409251]
+0.115 0.023 0.138 0.6174144410333233 0.15635715425900204 [0.11183052]
+[0.07662997] 
+
+---- 2026-12-19T19:12:44.397Z exec ----
+await eval(load("read"))(`date -u; mkdir -p materials/submission; cat >materials/submission/verify.py <<'PY'
+"""Finite comparisons for the rotated Fourier test. Standard Python only."""
+from fractions import Fraction as F
+from math import isqrt
+
+if not __debug__:
+    raise SystemExit("Enable Python assertions")
+
+pi0 = F(314159,100000)
+def atan_partial(n,k):
+    return sum(F((-1)**i,(2*i+1)*n**(2*i+1)) for i in range(k))
+
+assert pi0 < 16*atan_partial(5,6)-4*atan_partial(239,3)
+
+
+def weights(t,r,w):
+    c = (1-t*t)/(1+t*t)
+    s = 2*t/(1+t*t)
+    A = F(5,4)-2*s*s
+    B = F(3,4)-2*s*s
+    K = F(3,16)
+    assert c*c+s*s == 1 and A > B > 0
+    def D(k):
+        return K*(1/(A*(k+F(3,4)))+1/(B*(k+F(5,4))))
+    def first(e):
+        return F(3,4)*(c+e*s)**2/B+(1+1/r)*s*s*D(1)
+    def tail(k):
+        return F(3,4*k-1)+sum(F(3,(4*j+1)*(4*k-4*j-1)) for j in range(2,k-1))
+    H2 = tail(2)+K/(A*B)+(1+1/w)*s*s*D(2)
+    H3 = tail(3)+(1+r)*c*c*D(1)+(1+1/w)*s*s*D(3)
+    H4 = tail(4)+(1+w)*c*c*D(2)+(1+1/w)*s*s*D(4)
+    return first(-1),first(1),H2,H3,H4
+
+
+def up(x):
+    return -((-x*10**6)//1)
+
+
+def gaussian():
+    M=F(6853,10000)
+    lo=0
+    for t,hi in [(108,31),(65,39),(35,45),(10,50)]:
+        L,U,h2,h3,h4=weights(F(t,1000),F(17,20),F(33,20))
+        for q in [F(lo,100),F(hi,100)]:
+            assert max(L*(1-q)+U*q/3,U*q+L*(1-q)/3)<=M
+        assert max(h2,h3,h4)<=M
+        print("rotation",t,"upper millionths",*[up(x) for x in (L,U,h2,h3,h4)])
+        lo=hi
+    assert lo==50 and pi0*pi0/(2*M)>F(36,5)
+
+
+def bounds(y):
+    # Enclose sqrt(y) for nonnegative rational y.
+    u=10**14
+    k=isqrt(y.numerator*u*u//y.denominator)
+    return F(k,u),F(k+1,u)
+
+
+def g_values(x):
+    v,V=bounds(2*x)
+    r,R=bounds(1+2*x)
+    l,h=v/(1+R),V/(1+r)
+    assert 0<l<h<1
+    def series(t):
+        return 2*sum(t**i/i for i in range(1,40,2))
+    a=series(l)
+    b=series(h)+2*h**41/(41*(1-h*h))
+    return (x-V*b+r-1, 1-b/v, 1-a/V, (a-V/r)/V**3)
+
+
+def site(a,b,lam,x,y,m,slope,intercept):
+    A=a-F(48,100)*lam-b/2
+    B=a-F(60,100)*lam-b*b/(4*A)
+    C=a-F(75,100)*lam-b*b/(4*A)-b*b/(2*a)
+    assert A>=b/2 and B>0 and C>=0
+    assert a+b/2-lam-b*b/(4*B)>=0
+    assert pi0*pi0*lam/4 >= slope
+    g,d,D,_=g_values(x)
+    _,dy,_,ddy=g_values(y)
+    assert x<y and dy>a+b and ddy>=m
+    err=max(abs(d-a),abs(D-a))
+    penalty=3*(a*x-g+(err*err+b*b/2)/(2*m))
+    assert penalty<=intercept
+    print("site slope",slope,"penalty upper millionths",up(penalty))
+
+
+def gap():
+    L,U=F(".864"),F("1.188")
+    ell=weights(F(".04"),F(".18"),F(".18"))
+    assert all(a<=b for a,b in zip(ell,[L,U,L*F(".75"),L*F(".60"),L*F(".48")]))
+    print("gap rotation upper millionths",*[up(x) for x in ell])
+    P,Q,R,S=map(F,[".461",".204",".303",".077"])
+    site(*map(F,[".175",".035",".187",".88","1.2",".10"]),P,Q)
+    site(*map(F,[".115",".023",".123",".48",".64",".15"]),R,S)
+    target=F(".65")
+    assert 2*(P/L-Q)>target
+    a,b,d=map(F,[".981",".427",".917"])
+    _,l=bounds(L)
+    _,u=bounds(U)
+    assert d*u<=1 and a*u<=2-l and 4*b*b*U>=L
+    assert 2*P-2*Q+R*d*d-S>target
+    assert 2*P>=2*R*b*a
+    assert 2*P-2*Q-S+2*P*R*a*a/(2*P+R)>target
+
+
+gaussian()
+gap()
+print("All comparisons pass. Gaussian lower 36/5. Gap lower 13/20.")
+PY`)
+await eval(load("run"))("cd materials; python -IBS submission/verify.py") 
+
+---- 2026-12-19T19:12:49.015Z out ----
+Sat Dec 19 19:12:44 UTC 2026 
+
+---- 2026-12-19T19:12:49.015Z out ----
+rotation 108 upper millionths 685206 1635014 684881 667374 624370
+rotation 65 upper millionths 785497 1322971 647371 647266 605679
+rotation 35 upper millionths 873995 1156653 633854 639805 598750
+rotation 10 upper millionths 961209 1041270 628998 637094 596233
+gap rotation upper millionths 863666 1187646 639709 510984 407343
+site slope 461/1000 penalty upper millionths 203650
+site slope 303/1000 penalty upper millionths 76738
+All comparisons pass. Gaussian lower 36/5. Gap lower 13/20. 
+
+---- 2026-12-19T19:14:01.550Z exec ----
+await eval(load("read"))(`date -u; cat >materials/submission/proof.md <<'EOF'
+# A rotated Fourier splitting for the Gaussian action and the gap
+
+For [Physics Commons PC-90235](https://github.com/OpenRSI-Foundation/physics-commons/issues/2385), we prove
+$$
+                I_G\\ \\ge\\ \\frac{36}{5}=7.20,
+       \\qquad I_G-I_P\\ \\ge\\ \\frac{13}{20}=0.65 .
+$$
+These improve the bounds $7\\pi^2/12$ and $0.501789$ of [Zhang and Cui](https://github.com/OpenRSI-Foundation/physics-commons/issues/2510). Neither action is bracketed to width 0.10 here.
+
+The idea is to change the Fourier splitting itself. Mixing modes $+1$ and $-1$ of the periodic part of the solution leaves an orthogonal splitting. The derivative still has opposite definite compressions to the two subspaces. This yields a single weighted norm test that can penalize one direction of the first harmonic less than the other. A choice from four rotations suffices for the Gaussian bound. A fifth rotation and a different treatment of the contacts give the gap.
+
+## 1. From a strict negative history to an imaginary multiplier
+
+We recall [Wang's reduction](https://github.com/wjw12/openrsi-two-triangles/blob/b9b6244bb91f04a35ecc4ff9ab052bc39b0d3dbb/frequency/frequency.md). Use the real symmetric matrix $K$ with $-1$ on the edges of triangles $123,456$, entries $-.7,-.4,-.2$ on $14,25,36$, and zeros elsewhere. For real controls $v$ on $[0,3]$ let
+$$
+ X_\\pm'=(-K\\pm\\operatorname{diag}v)X_\\pm,\\qquad X_\\pm(0)=I,
+ \\qquad c_j(X)=[z^j]\\det(I+zX).
+$$
+The infima are over integrable controls giving $c_2(X_+(3))c_4(X_-(3))<0$ and finite respective action
+$$
+ A_l(v)=\\int_0^3\\sum_i l(v_i)\\,dt,
+ \\qquad l_G(x)=x^2/2,\\quad l_P(x)=x\\operatorname{arsinh}x-\\sqrt{1+x^2}+1.
+$$
+For both claims it suffices to work with any strict history of finite Gaussian action. The existence of such histories is supplied by the [proposal's witnesses](https://github.com/wjw12/openrsi-two-triangles/blob/b9b6244bb91f04a35ecc4ff9ab052bc39b0d3dbb/README.md).
+
+Complementation gives $c_4(X_-)=\\det(X_-)c_2(X_-^{-T})$, with positive determinant and generator $K+\\operatorname{diag}v$ for $X_-^{-T}$. Thus one evolution with constant real symmetric drift $\\pm K$ and control $\\operatorname{diag}v$ has negative $c_2$. It has an eigenvalue with negative real part at the endpoint, since otherwise all the real linear and conjugate quadratic factors of the determinant polynomial have nonnegative coefficients. Scale the control from zero, where all eigenvalues are positive. By continuity of the endpoint and its eigenvalue multiset and invertibility, there is an eigenvalue $iR$, $R>0$, at some scale $0<\\sigma<1$.
+
+Set $\\tau=2\\pi t/3$, $V=3\\sigma v/(2\\pi)$ and take normalized Fourier coefficients in $\\tau$. Define
+$$
+ \\kappa=3/16,\\qquad b_{ik}=\\widehat V_{ik}/\\sqrt\\kappa\\quad(k\\ge1),\\qquad
+ E(b_i)=\\sum_{k\\ge1}|b_{ik}|^2 .
+$$
+Time translation of the periodic control preserves multipliers by conjugation. We can also subtract any common real scalar $L^2$ field from $V$ since this rescales the multiplier by a positive factor. Write $w$ for the field after subtraction. Removing the new log modulus per unit angle from the constant drift gives a nonzero solution
+$$
+ y'=(C+\\operatorname{diag}w)y,\\qquad y(2\\pi)=iy(0),
+$$
+where $C$ is constant Hermitian. In particular the positive-frequency sequences $a_i=\\widehat w_{i,k}/\\sqrt\\kappa$ may be $b_i-b_*$ for any common square-summable complex sequence $b_*$. Negative frequencies are fixed by reality.
+
+## 2. Rotation and weighted norm test
+
+Write $y=\\sum_n y_n e^{i(n+1/4)\\tau}$ and let $D$ be diagonal with entries $n+1/4$. A solution is bounded and hence in $H^1$. Fix a parameter $t_0$ and let
+$$
+ c=\\frac{1-t_0^2}{1+t_0^2},\\quad s=\\frac{2t_0}{1+t_0^2},\\quad
+ p=c e_1+s e_{-1},\\qquad q=-s e_1+c e_{-1},
+$$
+where $e_n$ denotes the $n$th Fourier basis element. Split into the orthogonal subspaces with respective bases
+$$
+ \\mathcal P=(e_0,p,e_2,e_3,\\ldots),\\qquad \\mathcal Q=(q,e_{-2},e_{-3},\\ldots).
+$$
+The compression $D_P$ of $D$ to $\\mathcal P$ and the compression $D_Q$ of $-D$ to $\\mathcal Q$ are positive diagonal, with entries $A=5/4-2s^2$ at $p$ and $B=3/4-2s^2$ at $q$ in all choices below.
+
+Let $J$ be $+1$ on $\\mathcal P$ and $-1$ on $\\mathcal Q$. Take imaginary parts after testing the equation against $Jy$, using conjugation in the first argument. The derivative contributes the quadratic form of $(JD+DJ)/2$, precisely $D_P\\oplus D_Q$. The constant matrix commutes with $J$. For a site with multiplication operator $W$ by $w_i$, only the cross terms contribute, bounded by
+$$
+ 2\\|D_P^{1/2}y_P\\|\\,\\|D_Q^{1/2}y_Q\\|\\,
+ \\|D_P^{-1/2} W_{PQ}D_Q^{-1/2}\\| .
+$$
+Consequently at least one site must have the last norm at least one. This reasoning is valid by Fourier truncation in $H^1$, which gives uniform convergence and hence $L^2$ convergence after multiplication. The following Hilbert–Schmidt estimate gives the bounded extension of the weighted block.
+
+Suppress the site index. Write $a_k$ for its centered positive coefficients in units of $\\sqrt\\kappa$. For positive numbers $r,w_0$ put $r_1=r$ and $r_k=w_0$ for $k\\ge2$. Define
+$$
+ D(k)=\\kappa\\left[\\frac1{A(k+3/4)}+\\frac1{B(k+5/4)}\\right],\\qquad
+ T(k)=\\frac3{4k-1}+\\sum_{j=2}^{k-2}\\frac3{(4j+1)(4k-4j-1)} .
+$$
+The squared Hilbert–Schmidt norm is bounded by
+$$
+ L(\\Re a_1)^2+U(\\Im a_1)^2+\\sum_{k\\ge2} H_k |a_k|^2,                  \\tag{1}
+$$
+where
+$$
+\\begin{aligned}
+ L,U&=\\tfrac{3}{4B}(c\\mp s)^2+(1+1/r)s^2 D(1),\\\\
+ H_2&=T(2)+\\kappa/(AB)+(1+1/w_0)s^2 D(2),\\\\
+ H_k&=T(k)+(1+r_{k-2})c^2D(k-2)+(1+1/w_0)s^2D(k)\\quad(k\\ge3).
+\\end{aligned}
+$$
+
+To verify this, the $e_0,q$ entry uses $c a_1-s\\bar a_1$. The $p,q$ entry uses $c^2 a_2-s^2\\bar a_2$, bounded by $|a_2|$. In both statements we suppressed the common factor $\\sqrt\\kappa$ and the derivative denominators. The remaining unrotated entries $e_0,e_{-j}$ and $e_i,e_{-j}$ for $i,j\\ge2$ give $T(k)$ at frequency $k$. For $p,e_{-k-1}$ and $e_{k+1},q$ the numerators are $c a_{k+2}\\pm s a_k$ with the same convention. Bound their squares by
+$$
+ (1+r_k)c^2|a_{k+2}|^2+(1+1/r_k)s^2|a_k|^2 .
+$$
+The sum of the two squared prefactors is $D(k)$. This accounts for the full block.
+
+In particular $H_k\\le H_4$ for $k\\ge4$. Indeed $D(k)$ decreases. For $k\\ge3$,
+$$
+ k T(k)/\\kappa=4k/(k-1/4)+
+ \\sum_{j=2}^{k-2}\\left(\\frac1{j+1/4}+\\frac1{j-1/4}\\right).
+$$
+The increment to the next index is at most $2/(k-1-1/4)<4/(k-1/4)\\le T(k)/\\kappa$, proving decrease. At $t_0=0$ we may directly use $L=U=1$ and the exact squared coefficients
+$$
+ F_k=\\frac{\\kappa}k\\sum_{j=0}^{k-1}\\left(\\frac1{j+1/4}+\\frac1{j+3/4}\\right)
+$$
+by summing the unrotated block. These decrease with $k$.
+
+## 3. Four rotations prove the Gaussian bound
+
+Choose a time origin making $(\\Re b_{i1})_i$ and $(\\Im b_{i1})_i$ orthogonal real vectors, in decreasing order of lengths, by diagonalizing their Gram matrix. Denote their squared lengths by $X,Y$, and set $Z=\\sum_i\\sum_{k\\ge2}|b_{ik}|^2$.
+
+The first coefficients in the plane with coordinates multiplied by $\\sqrt L,\\sqrt U$ fit in a disk of squared radius at most
+$$
+ \\tfrac12\\max(LX,UY)+\\tfrac16\\min(LX,UY).
+$$
+Indeed the center of the minimum enclosing disk is in the convex hull of the contacts, by moving it toward that hull if necessary. It is a convex combination of at most three contacts by planar convexity. For the resulting probability vector $\\mu$, the squared radius is the sum of the two coordinate variances. The matrix $\\operatorname{diag}(\\mu)-\\mu\\mu^t$ is positive with trace at most $2/3$ and norm at most $1/2$, since the squared range of a unit vector is at most two and its variance at most one quarter the squared range. Apply these two bounds to the orthogonal coordinate vectors. Zero coordinates pose no problem. For higher harmonics center each real and imaginary part at its midrange. Each centered square is at most half the sum of the original squares over sites. These choices give one legitimate common scalar subtraction.
+
+Thus, with $M=.6853$, it suffices to have $H_2,H_3,H_4\\le M$ and
+$$
+ \\max\\{L(1-z)+Uz/3,\\ Uz+L(1-z)/3\\}\\le M,
+ \\qquad z=Y/(X+Y) .
+$$
+When $X+Y=0$ use $z=0$. In (1) every site is then bounded by $M(X+Y+Z)/2$. Set $r=17/20$, $w_0=33/20$.
+
+| interval for $z$ | $1000t_0$ |
+|---|---:|
+| $[0,.31]$ |108|
+| $[.31,.39]$ |65|
+| $[.39,.45]$ |35|
+| $[.45,.50]$ |10|
+
+These rational inequalities follow by substitution, checking only the endpoints for each affine function. At least one site must reach one, so $X+Y+Z\\ge 2/M$. Parseval gives
+$$
+ A_G(v)\\ge A_G(\\sigma v)\\ge (\\pi^2/4)(X+Y+Z)\\ge\\pi^2/(2M)>7.20.      \\tag{2}
+$$
+EOF
+date -u`) 
+
+---- 2026-12-19T19:14:01.623Z out ----
+Sat Dec 19 19:14:01 UTC 2026
+Sat Dec 19 19:14:01 UTC 2026 
+
+---- 2026-12-19T19:14:54.346Z exec ----
+await eval(load("read"))(`date -u; cat >>materials/submission/proof.md <<'EOF'
+
+## 4. Two affine site estimates for the action gap
+
+Use the Hilbert norm
+$$
+ \\|b_i\\|_*^2=|b_{i1}|^2+.75|b_{i2}|^2+.60|b_{i3}|^2+.48\\sum_{k\\ge4}|b_{ik}|^2 .
+$$
+On site $i$ let $f=\\sigma v_i$ in physical field units as a function of angle. Write $\\langle\\cdot\\rangle$ for the period average. Put $g(x)=x-l_P(\\sqrt{2x})$ on $x\\ge0$. Then
+$$
+ g'(x)=1-\\frac{\\operatorname{arsinh}\\sqrt{2x}}{\\sqrt{2x}},\\qquad
+ g''(x)=\\int_0^1\\frac{t^2\\,dt}{(1+2xt^2)^{3/2}} .
+$$
+Thus $g$ is nonnegative and increasing, and its positive second derivative is decreasing. We prove
+$$
+ 3\\langle g(f^2/2)\\rangle\\ge
+ \\max\\{P\\|b_i\\|_*^2-Q,\\ R\\|b_i\\|_*^2-S\\},
+ \\qquad (P,Q,R,S)=(.461,.204,.303,.077).                            \\tag{3}
+$$
+This refines the second-harmonic tangent in [Zhang and Cui, Section 6](https://github.com/DelicateNorman/pc-90235/blob/40a4268da2e5c7d1330af0aa804cc83b9dc06caa/submission/proof.md).
+
+Use the two rows below, independently shifting this site's Fourier expansion to make the first coefficient real. This shift is only for proving the site inequality and does not change its two sides.
+
+| $a$ | $b$ | $\\lambda$ | $x_0$ | $y$ | $m$ |
+|---:|---:|---:|---:|---:|---:|
+|.175|.035|.187|.88|1.2|.10|
+|.115|.023|.123|.48|.64|.15|
+
+Let $q=a+b\\cos 2\\tau$. Since $g''(y)\\ge m$ and $g'(y)>a+b$, Taylor's inequality on $[0,y]$ and completion of a square give, for every $x\\ge0$,
+$$
+ g(x)\\ge q x +g(x_0)-q x_0-(q-g'(x_0))^2/(2m).
+$$
+For $x>y$ the difference $g(x)-q x$ is increasing. The averaged penalty multiplied by three is therefore at most
+$$
+ 3\\left[a x_0-g(x_0)+\\frac{(a-g'(x_0))^2+b^2/2}{2m}\\right],
+$$
+bounded by $Q,S$ in the two rows respectively.
+
+Write $u_0=\\widehat f_0/\\sqrt2$, $u_j=\\widehat f_j$ for $j\\ge1$. The quadratic term equals
+$$
+ \\langle q f^2/2\\rangle =
+ a\\sum_{j\\ge0}|u_j|^2+
+ b\\left(\\frac{u_1^2}{2}+\\sqrt2\\,u_0\\Re u_2+
+ \\sum_{j\\ge1}\\Re(\\bar u_j u_{j+2})\\right).
+$$
+By Parseval and Cauchy–Schwarz this formula holds for $L^2$ histories. Subtract $\\lambda$ times the weighted sum of squares of the positive coefficients with weights $1,.75,.60,.48,\\ldots$. For the edges $j,j+2$ with $j\\ge4$, use $2|u_j u_{j+2}|\\le |u_j|^2+|u_{j+2}|^2$. Write
+$$
+ D=a-.48\\lambda-b/2,\\quad
+ B_3=a-.60\\lambda-b^2/(4D),\\quad
+ B_2=a-.75\\lambda-b^2/(4D)-b^2/(2a).
+$$
+The remaining coefficients on 4 and 5 are at least $D$, those on higher indices are at least $D-b/2\\ge0$. Completing squares in $u_4,u_5,u_0$ leaves lower diagonal bounds $B_2\\ge0$ and $B_3>0$ on 2 and 3. Finally complete the square in $u_3$, leaving $a+b/2-\\lambda-b^2/(4B_3)\\ge0$ on 1. All these comparisons are rational. Since $u_j=(2\\pi/3)\\sqrt\\kappa\\,b_{ij}$ up to the time shift, the lower bound for $3\\langle q f^2/2\\rangle$ is $(\\pi^2\\lambda/4)\\|b_i\\|_*^2$. Its coefficient is at least $P,R$ respectively. This proves (3).
+
+## 5. A third site or a large pair
+
+Use the minimum enclosing ball of the six histories $b_i$ in the real Hilbert geometry of $\\|\\cdot\\|_*$, as in [the contact method](https://github.com/OpenRSI-Foundation/physics-commons/issues/2510) but with the weights of Section 4. Its squared radius $E$ is at least one by the unrotated test. Indeed $F_1=1$, $F_2\\le.75$, $F_k\\le.48$ for $k\\ge3$ by the formula in Section 2, and the center can be subtracted. Let $z$ be the norm of the center $b_*$. Existence follows by working in the finite-dimensional affine span. Choose a minimal set of contacts expressing that center as a convex combination. Each positive coefficient is at most $1/2$ since the contact vectors from the center have equal length and their weighted sum vanishes. Thus there are at least two contacts. The two largest squared norms among them have average at least $E+z^2$, the weighted average. They contribute at least $2P(E+z^2)-2Q$ to the gap by (3). This uses monotonicity of $g$ since the original controls were scaled down by $\\sigma$.
+
+Set $L_0=.864$, $U_0=1.188$. If $E\\ge1/L_0$ the two contacts already contribute more than .65. Suppose $1\\le E<1/L_0$ and write $x=E-1$. We show that a third site has norm at least
+$$
+       \\min\\{d,(a-b x-z)_+\\},\\qquad
+        d=.917,\\quad a=.981,\\quad b=.427 .                            \\tag{4}
+$$
+With three or more chosen contacts this follows from the triangle inequality $\\|b_i\\|_*\\ge\\sqrt E-z$ for every contact, and nonnegativity. For two chosen contacts they are antipodal. Shift the common time origin to make the first harmonic of their difference real. The ball geometry is unchanged.
+
+Use (1) with $t_0=.04$, $r=w_0=.18$. Its upper weights for the real first component, imaginary first component, and harmonics 2, 3 and 4+ are respectively
+$$
+ L_0,\\quad U_0,\\quad .75L_0,\\quad .60L_0,\\quad .48L_0.
+$$
+Here each stated weight bounds the corresponding one from above. Call the norm with these squared weights (that is, coefficients of the squares) $\\|\\cdot\\|_\\circ$. It satisfies $\\|v\\|_\\circ\\le\\sqrt{U_0}\\|v\\|_*$, with the stronger factor $\\sqrt{L_0}$ when the first coefficient is real. At the old center both chosen contacts thus have new distance at most $\\sqrt{L_0 E}<1$.
+
+Move the center along the segment toward zero a distance in the old norm up to
+$$
+ \\min\\{z,\\ (1-\\sqrt{L_0 E})/\\sqrt{U_0}\\}.
+$$
+For distances strictly below the second entry the chosen pair remains strictly within the new unit ball, so by the rotated test another site must have new distance at least one. When $z=0$ just use distance zero. Taking limits at the endpoint using finiteness, some third site must have old norm at least
+$$
+ \\max\\left\\{0,\\min\\left\\{1/\\sqrt{U_0},\\ 
+          (2-\\sqrt{L_0 E})/\\sqrt{U_0}-z\\right\\}\\right\\}.
+$$
+Equation (4) follows from $\\sqrt{1+x}\\le1+x/2$ and the rational comparisons in the replay.
+
+Thus the gap on this history is at least
+$$
+ 2P(1+x+z^2)-2Q+R\\min\\{d^2,(a-bx-z)_+^2\\}-S .
+$$
+With $d^2$ selected this exceeds .65 even at $x=z=0$. With the other term selected the expression using that term is nondecreasing in $x\\ge0$ because $2P\\ge2Rba$. At $x=0$ its minimum over $z\\ge0$ is $2P-2Q-S+2PRa^2/(2P+R)>.65$. All other sites have nonnegative gap.
+
+For every strict control of finite Gaussian action the jump action is finite because $l_P\\le l_G$, and is at least $I_P$. Taking a Gaussian minimizing sequence gives the claimed separation. No restriction on controls entering the jump infimum is needed.
+
+## 6. Exact arithmetic
+
+Run from the root of the materials with assertions enabled.
+
+~~~sh
+python3 -IBS submission/verify.py
+~~~
+
+The [recorded output](../check_output.txt) gives coefficient upper bounds in millionths. The comparisons use exact fractions throughout. The lower bound $\\pi>3.14159$ follows from the alternating arctangent series in Machin's formula. To check the two tangent rows, bracket each square root to width $10^{-14}$ using integer square root. For $v=\\sqrt{2x}$ use
+$$
+ \\operatorname{arsinh}v=2\\operatorname{artanh}h,\\qquad
+ h=v/(1+\\sqrt{1+2x}).
+$$
+Evaluate positive terms through degree 39 on both bracket endpoints and add $2h^{41}/(41(1-h^2))$ on the upper one. Use $g''(x)=(\\operatorname{arsinh}v-v/\\sqrt{1+2x})/v^3$ for positive $x$. The calculation also verifies the affine slopes, center shift and final minimum. The proof takes no temporal cutoff, amplitude bound, or sampling approximation.
+EOF
+date -u`)
+await eval(load("run"))("cd materials; python -IBS submission/verify.py | tee check_output.txt") 
+
+---- 2026-12-19T19:15:14.684Z out ----
+Sat Dec 19 19:14:54 UTC 2026
+Sat Dec 19 19:14:54 UTC 2026 
+
+---- 2026-12-19T19:15:14.684Z out ----
+rotation 108 upper millionths 685206 1635014 684881 667374 624370
+rotation 65 upper millionths 785497 1322971 647371 647266 605679
+rotation 35 upper millionths 873995 1156653 633854 639805 598750
+rotation 10 upper millionths 961209 1041270 628998 637094 596233
+gap rotation upper millionths 863666 1187646 639709 510984 407343
+site slope 461/1000 penalty upper millionths 203650
+site slope 303/1000 penalty upper millionths 76738
+All comparisons pass. Gaussian lower 36/5. Gap lower 13/20. 
+

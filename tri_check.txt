@@ -1,0 +1,7 @@
+rotation 0.108 smallest eigenvalue of majorant minus Gram 0.00434027945305755
+rotation 0.065 smallest eigenvalue of majorant minus Gram 0.003965740729190935
+rotation 0.035 smallest eigenvalue of majorant minus Gram 0.0011285252886943898
+rotation 0.01 smallest eigenvalue of majorant minus Gram 9.148543560743688e-05
+rotation 0.04 smallest eigenvalue of majorant minus Gram 0.007297089994610995
+site 0.175 minimum eigenvalue 0.0005277672752145163 slope 0.4614040057509275 mean penalty 0.20173176902509346
+site 0.115 minimum eigenvalue 0.00014356725306725882 slope 0.30349033533349773 mean penalty 0.07632613861142604
